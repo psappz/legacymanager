@@ -127,10 +127,11 @@ local function forDungeons(ch, chars)
   if #missing == 0 then return nil end
   local first = missing[1]
   for _, m in ipairs(missing) do if m.who then first = m break end end
-  local who = first.who and L.CP_DUNGEON_WHO:format(first.text, shortName(first.who), first.who.level or 0)
-    or L.CP_DUNGEON_NOBODY:format(first.text, first.low or 60)
+  -- the character goes in the upper line, the dungeons in the lower one (full names are long)
+  local who = first.who and L.CP_DUNGEON_WHO:format(shortName(first.who), first.who.level or 0)
+    or L.CP_DUNGEON_NOBODY:format(first.low or 60)
   local pct = ch.crit.total > 0 and ch.crit.done / ch.crit.total or 0
-  local detail = #missing == 1 and L.CP_DUNGEON_LEFT_ONE or L.CP_DUNGEONS_LEFT:format(#missing)
+  local detail = #missing == 1 and (L.CP_DUNGEON_LEFT_ONE .. ": " .. first.text) or L.CP_DUNGEONS_LEFT:format(#missing)
   if #missing > 1 then
     local shown = {}
     for i = 1, math.min(3, #names) do shown[i] = names[i] end
@@ -207,8 +208,8 @@ function CP.ForChallenge(ch, chars, view)
     return {
       ch = ch, char = c, pct = (rank - start) / math.max(1, ch.skillReq - start), kind = "prof",
       minutes = (ch.skillReq - rank) * MIN_PER_SKILL_POINT,
-      who = shortName(c) .. " · " .. L.CP_SKILL:format(profName(ch.skill), rank, ch.skillReq),
-      detail = L.CP_SKILL_LEFT:format(ch.skillReq - rank),
+      who = shortName(c) .. " · " .. profName(ch.skill),
+      detail = L.CP_SKILL_LEFT:format(ch.skillReq - rank) .. " · " .. rank .. "/" .. ch.skillReq,
     }
   elseif ch.kind == "dungeon" then
     return forDungeons(ch, chars)

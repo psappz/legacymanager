@@ -370,7 +370,9 @@ refreshOne = function(p)
   end
   local teaser = CP.HardcoreTeaser()
   local old = #D.OldEntries()
-  p.unknown:SetText((old > 0 and L.CP_OLD:format(old)) or (unknown > 0 and L.CP_UNKNOWN:format(unknown)) or (teaser or ""))
+  local text = (old == 1 and L.CP_OLD_ONE) or (old > 1 and L.CP_OLD:format(old))
+    or (unknown == 1 and L.CP_UNKNOWN_ONE) or (unknown > 1 and L.CP_UNKNOWN:format(unknown)) or teaser or ""
+  p.unknown:SetText(text)
 end
 
 -- Right-click on a card: track it, remind at a character's login, show it in the Legacy window
