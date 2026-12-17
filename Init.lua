@@ -88,6 +88,10 @@ SlashCmdList.LEGACYMANAGER = function(msg)
   elseif cmd == "remind" then
     ns.db.freeReminder = ns.db.freeReminder == false
     U.Print(ns.db.freeReminder == false and ns.L.FREE_REMIND_OFF or ns.L.FREE_REMIND_ON)
+  elseif cmd == "cleanup" then
+    local gone = D.Cleanup()
+    U.Print(#gone > 0 and ns.L.CLEANUP_DONE:format(#gone, table.concat(gone, ", ")) or ns.L.CLEANUP_NONE)
+    if ns.UICopilot then ns.UICopilot.Refresh() end
   elseif cmd == "build" then ns.db.panelMode = "build"; ns.SafeCall("open", ns.Minimap.OpenLegacy)
   elseif cmd == "scenario" and ns.Scenarios then ns.SafeCall("scenario", ns.Scenarios.Run, (msg or ""):match("^%s*%S+%s*(%S*)"))
   elseif cmd == "errors" then showErrors()

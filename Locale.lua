@@ -62,6 +62,8 @@ LOCALES.enUS = {
   FREE_SUGGEST = "Suggestion for your level: %s (Legacy window, Y).",
   FREE_REMIND_ON = "Reminder for free Legacy points on.",
   FREE_REMIND_OFF = "Reminder for free Legacy points off.",
+  CLEANUP_DONE = "Removed %d old entries without a login since 1.3: %s",
+  CLEANUP_NONE = "No old entries left.",
   LEGACY_LOCKED = "The Legacy window unlocks at level 25 or skill 225 – until then LegacyManager shows its copilot as its own window.",
   -- 1.1.0
   LO_SHARE = "Copy share code",
@@ -82,7 +84,7 @@ LOCALES.enUS = {
   FAMILY = "Manager family",
   LOADED = "Loaded. /lm shows the commands.",
   NOT_FOREVER = "This client has no Legacy system – LegacyManager stays inactive.",
-  HELP = "Commands: /lm (open Legacy window) · /lm matrix (alt overview) · /lm copilot (show/hide panel) · /lm group (group view) · /lm names (perk names in the tree) · /lm build (what your perks do) · /lm remind (free points reminder on/off) · /lm raidwarn · /lm seen (mark all challenges as seen) · /lm status · /lm minimap · /lm errors",
+  HELP = "Commands: /lm (open Legacy window) · /lm matrix (alt overview) · /lm copilot (show/hide panel) · /lm group (group view) · /lm names (perk names in the tree) · /lm build (what your perks do) · /lm remind (free points reminder on/off) · /lm cleanup (remove characters not logged in since 1.3) · /lm raidwarn · /lm seen (mark all challenges as seen) · /lm status · /lm minimap · /lm errors",
 
   -- Legacy tree
   TREE_SPENT = "%d / %d spent",
@@ -293,6 +295,8 @@ LOCALES.deDE = {
   FREE_SUGGEST = "Vorschlag für deine Stufe: %s (Legacy-Fenster, Y).",
   FREE_REMIND_ON = "Erinnerung an freie Legacy-Punkte an.",
   FREE_REMIND_OFF = "Erinnerung an freie Legacy-Punkte aus.",
+  CLEANUP_DONE = "%d alte Einträge ohne Login seit 1.3 entfernt: %s",
+  CLEANUP_NONE = "Keine alten Einträge mehr.",
   LEGACY_LOCKED = "Das Legacy-Fenster wird mit Stufe 25 oder Fertigkeit 225 freigeschaltet – bis dahin zeigt LegacyManager den Copilot als eigenes Fenster.",
   -- 1.1.0
   LO_SHARE = "Teilen-Code kopieren",
@@ -313,7 +317,7 @@ LOCALES.deDE = {
   FAMILY = "Manager-Familie",
   LOADED = "Geladen. /lm zeigt die Befehle.",
   NOT_FOREVER = "Dieser Client hat kein Legacy-System – LegacyManager bleibt inaktiv.",
-  HELP = "Befehle: /lm (Legacy-Fenster öffnen) · /lm matrix (Alt-Matrix) · /lm copilot (Panel ein/aus) · /lm group (Gruppen-Sicht) · /lm names (Perk-Namen im Baum) · /lm build (was deine Perks bringen) · /lm remind (Erinnerung an freie Punkte an/aus) · /lm raidwarn · /lm seen (alle Challenges als gesehen markieren) · /lm status · /lm minimap · /lm errors",
+  HELP = "Befehle: /lm (Legacy-Fenster öffnen) · /lm matrix (Alt-Matrix) · /lm copilot (Panel ein/aus) · /lm group (Gruppen-Sicht) · /lm names (Perk-Namen im Baum) · /lm build (was deine Perks bringen) · /lm remind (Erinnerung an freie Punkte an/aus) · /lm cleanup (Charaktere ohne Login seit 1.3 entfernen) · /lm raidwarn · /lm seen (alle Challenges als gesehen markieren) · /lm status · /lm minimap · /lm errors",
 
   TREE_SPENT = "%d / %d vergeben",
   TREE_OVER = "+%d nur für den Progress Track",

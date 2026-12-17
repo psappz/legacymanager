@@ -206,11 +206,41 @@ local function migrateOldKey(guid)
   end
 end
 
+-- Old entries (no GUID) of a character that already has its GUID entry: same first name, same class.
+local function firstName(c, key)
+  return ((c.name or key:match("^[^-]*") or ""):match("^%S+")) or ""
+end
+local function dropDuplicates()
+  local chars = ns.db.chars
+  local have = {}
+  for _, c in pairs(chars) do
+    if c.guid then have[firstName(c, "") .. "|" .. (c.class or "")] = true end
+  end
+  for key, c in pairs(chars) do
+    if not c.guid and have[firstName(c, key) .. "|" .. (c.class or "")] then chars[key] = nil end
+  end
+end
+
+-- /lm cleanup: once every character has logged in, the entries without GUID that remain belong to
+-- characters that no longer exist. Returns their names.
+function D.Cleanup()
+  local gone = {}
+  for key, c in pairs(ns.db.chars) do
+    if not c.guid then
+      ns.db.chars[key] = nil
+      gone[#gone + 1] = c.name or key
+    end
+  end
+  table.sort(gone)
+  return gone
+end
+
 function D.Snapshot()
   if not ns.db or ns.leaving then return end
   local key = U.CharKey()
   local guid = UnitGUID("player")
   if guid then migrateOldKey(guid) end
+  dropDuplicates()
   local c = ns.db.chars[key] or {}
   local _, classFile = UnitClass("player")
   c.guid = guid

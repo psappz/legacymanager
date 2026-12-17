@@ -16,7 +16,7 @@ Ready for Hardcore (4 February 2027).
 - **Reminder for free Legacy points** at login and at the class trainer, with a suggestion for your level (/lm remind switches it off).
 
 ### Changed
-- Characters are stored by their GUID and shown with first name and surname. In WoW Forever the realm name is often empty at login, which listed some characters twice. Existing entries move over at the character's next login; a duplicate left by a test build of 1.3 is removed then.
+- Characters are stored by their GUID and shown with first name and surname. In WoW Forever the realm name is often empty at login, which listed some characters twice. Existing entries move over at the character's next login; duplicates are removed automatically. Once all your characters have logged in, /lm cleanup removes the entries of characters that no longer exist.
 - Loadouts step back: the loadout button in the tree appears once the character has spent its points or has loadouts, the Quick Swap panel at the trainer only with saved loadouts.
 - The tree summary's tooltip lists what your perks do for this character.
 
