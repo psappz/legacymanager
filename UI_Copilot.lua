@@ -369,7 +369,8 @@ refreshOne = function(p)
     p.dungeon:Hide()
   end
   local teaser = CP.HardcoreTeaser()
-  p.unknown:SetText(unknown > 0 and L.CP_UNKNOWN:format(unknown) or (teaser or ""))
+  local old = #D.OldEntries()
+  p.unknown:SetText((old > 0 and L.CP_OLD:format(old)) or (unknown > 0 and L.CP_UNKNOWN:format(unknown)) or (teaser or ""))
 end
 
 -- Right-click on a card: track it, remind at a character's login, show it in the Legacy window

@@ -11,7 +11,10 @@ expect(chars["Pala-"] == nil, "duplicate of the logged-in character kept")
 expect(chars["Neo-"] == nil, "duplicate of another character kept")
 expect(chars["Quadro-"] ~= nil, "entry without GUID entry removed before /lm cleanup")
 expect(chars[ME.guid] and chars[ME.guid].name == "Pala Stonehill", "GUID entry lost")
+local old = ns.Data.OldEntries()
+expect(#old == 1 and old[1] == "Quadro", "old entries: " .. table.concat(old, ","))
 SlashCmdList.LEGACYMANAGER("cleanup")
+expect(#ns.Data.OldEntries() == 0, "old entries after cleanup")
 expect(chars["Quadro-"] == nil, "/lm cleanup left an old entry")
 local n = 0
 for _ in pairs(chars) do n = n + 1 end

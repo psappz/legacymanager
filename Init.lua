@@ -134,6 +134,8 @@ function handlers.PLAYER_LOGIN(self)
   end)
   ns.Schedule("lmLoginHints", 10, function()
     ns.RemindFreePoints("login")
+    local old = D.OldEntries()
+    if #old > 0 then U.Print(ns.L.OLD_CHARS_CHAT:format(table.concat(old, ", "))) end
     ns.Tracker.RemindOnLogin()
     ns.Tracker.Refresh()
   end)

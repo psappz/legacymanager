@@ -221,6 +221,16 @@ local function dropDuplicates()
   end
 end
 
+-- Names of the entries from 1.2.x that still wait for their character's login
+function D.OldEntries()
+  local names = {}
+  for key, c in pairs(ns.db and ns.db.chars or {}) do
+    if not c.guid then names[#names + 1] = c.name or key:match("^[^-]*") or key end
+  end
+  table.sort(names)
+  return names
+end
+
 -- /lm cleanup: once every character has logged in, the entries without GUID that remain belong to
 -- characters that no longer exist. Returns their names.
 function D.Cleanup()
