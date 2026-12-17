@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.4
+
+- WoW Forever: the addon now also ships a `LegacyManager_Camelot.toc`. Some Forever clients only list addons that have one, so LegacyManager could be missing from the in-game addon list.
+
 ## 1.2.3
 
 - In-game addon list: the addon now has a category, so it is grouped with similar addons (translated into the six interface languages).

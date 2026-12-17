@@ -3,7 +3,7 @@
 ## Notes: Loadouts, quick swap and a copilot for the Legacy system of WoW Forever.
 ## Notes-deDE: Loadouts, Quick Swap und ein Copilot für das Legacy-System von WoW Forever.
 ## Author: psappz
-## Version: 1.2.3
+## Version: 1.2.4
 ## Category: Class
 ## Category-deDE: Klasse
 ## Category-frFR: Classe
