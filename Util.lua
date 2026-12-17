@@ -54,22 +54,6 @@ function U.LegacyCharKey()
   return name .. "-" .. realm
 end
 
--- "≈ 40 min", "≈ 2.5 h", "≈ 3 d"
-function U.Duration(minutes)
-  local L = ns.L
-  if not minutes then return nil end
-  if minutes < 60 then return L.TIME_MIN:format(math.max(5, math.floor(minutes / 5 + 0.5) * 5)) end
-  local h = minutes / 60
-  if h < 10 then
-    local t = (h < 3) and string.format("%.1f", math.floor(h * 2 + 0.5) / 2) or tostring(math.floor(h + 0.5))
-    t = t:gsub("%.0$", "")
-    if L.DECIMAL ~= "." then t = t:gsub("%.", L.DECIMAL) end
-    return L.TIME_H:format(t)
-  end
-  if h < 48 then return L.TIME_H:format(tostring(math.floor(h + 0.5))) end
-  return L.TIME_D:format(math.floor(h / 24 + 0.5))
-end
-
 function U.IsAddOnLoaded(name)
   if C_AddOns and C_AddOns.IsAddOnLoaded then return C_AddOns.IsAddOnLoaded(name) end
   return IsAddOnLoaded and IsAddOnLoaded(name)

@@ -3,17 +3,19 @@ local U, D, CH, LG = ns.U, ns.Data, ns.Challenges, ns.Legacy
 local CP = {}
 ns.Copilot = CP
 
--- The copilot ranks open challenges by the estimated playing time to the next point (1.3.0;
--- before it was the share of the milestone bracket). Levels: missing XP over the character's own
--- XP per hour, rested XP counted. Professions: missing skill points. Dungeons and raids: runs
--- still missing and who has the level for them. Challenges without a time estimate (PvP,
--- reputations) follow, sorted by progress. Characters are known after one login with LegacyManager.
+-- The copilot ranks open challenges by effort: small, medium or large (1.3.0; before it was the
+-- share of the milestone bracket). It shows no playing time: for professions, dungeons, raids and
+-- PvP there is no sound basis for one. What is left is shown in its own unit instead (levels and
+-- rested XP, skill points, dungeons, raids, weeks). Internally a rough number of minutes still
+-- ranks the cards within an effort class: levels from the character's own XP per hour (learned
+-- from time played, rested XP counted), the rest from rough values below. Characters are known
+-- after one login with LegacyManager.
 
-local MIN_PER_SKILL_POINT = 1.2   -- crafting incl. buying materials, rough
+local MIN_PER_SKILL_POINT = 1.2   -- crafting incl. buying materials, rough (ranking only)
 local MIN_PER_DUNGEON = 45        -- a run at the right level
 local MIN_PER_DUNGEON_OVER = 20   -- a run 10+ levels above the dungeon
 local MIN_PER_RAID = 180
-local MIN_PER_ONYXIA = 60
+local MIN_PER_ONYXIA = 120       -- a raid is never a small step
 
 -- Points earned on Hardcore also count for normal characters, not the other way round:
 -- the normal view uses every character, the Hardcore view only Hardcore characters.
@@ -193,7 +195,7 @@ function CP.ForChallenge(ch, chars, view)
     local _, measured = CP.LevelMinutes(c, ch.level)
     return {
       ch = ch, char = c, pct = (levelFloat(c) - start) / math.max(1, ch.level - start), minutes = minutes,
-      estimated = not measured, kind = "class",
+      measured = measured, kind = "class",
       who = shortName(c) .. " · " .. L.CP_LEVEL:format(c.level or 1, ch.level),
       detail = (CP.ToLevelUpPct(c) < 50 and L.CP_LEVELUP or L.CP_LEVELUP_FAR):format(CP.ToLevelUpPct(c), CP.RestedPct(c)),
     }
@@ -204,7 +206,7 @@ function CP.ForChallenge(ch, chars, view)
     if rank < start then return nil end
     return {
       ch = ch, char = c, pct = (rank - start) / math.max(1, ch.skillReq - start), kind = "prof",
-      minutes = (ch.skillReq - rank) * MIN_PER_SKILL_POINT, estimated = true,
+      minutes = (ch.skillReq - rank) * MIN_PER_SKILL_POINT,
       who = shortName(c) .. " · " .. L.CP_SKILL:format(profName(ch.skill), rank, ch.skillReq),
       detail = L.CP_SKILL_LEFT:format(ch.skillReq - rank),
     }
@@ -231,11 +233,23 @@ function CP.ForChallenge(ch, chars, view)
   end
 end
 
--- Timed suggestions first (least time first), then the others by progress.
+-- Effort class of a suggestion: 1 small, 2 medium, 3 large. Rough minutes where there are any,
+-- else progress (reputation, PvP ranks, criteria counts).
+local SMALL, MEDIUM = 60, 240
+function CP.Effort(s)
+  if s.minutes then return s.minutes <= SMALL and 1 or (s.minutes <= MEDIUM and 2 or 3) end
+  if s.kind == "dungeon" then return 3 end -- nobody has the level yet
+  return (s.pct or 0) >= 0.75 and 2 or 3
+end
+
+-- Smallest effort first; within a class by rough minutes, then by progress.
 local function better(a, b)
-  if a.minutes and b.minutes then return a.minutes < b.minutes end
-  if a.minutes or b.minutes then return a.minutes ~= nil end
-  return a.pct > b.pct
+  if a.effort ~= b.effort then return a.effort < b.effort end
+  if a.minutes and b.minutes and a.minutes ~= b.minutes then return a.minutes < b.minutes end
+  if a.minutes or b.minutes then
+    if not (a.minutes and b.minutes) then return a.minutes ~= nil end
+  end
+  return (a.pct or 0) > (b.pct or 0)
 end
 
 -- Sorted suggestions and the number of classes with open class challenges but no known character.
@@ -258,6 +272,7 @@ function CP.Suggestions(view, limit)
   for i = #out, 1, -1 do
     if out[i].shortcut and out[i] ~= bestShort then table.remove(out, i) end
   end
+  for _, s in ipairs(out) do s.effort = CP.Effort(s) end
   table.sort(out, better)
   if limit then for i = #out, limit + 1, -1 do out[i] = nil end end
   local unknown = 0
@@ -265,33 +280,27 @@ function CP.Suggestions(view, limit)
   return out, unknown
 end
 
--- Goal line: below the spending limit the next spendable point, above it the next reward.
--- Returns text, and the minutes of the quickest way (sum of the fastest suggestions).
+-- Goal line: below the spending limit the next spendable point, above it the next reward,
+-- with the smallest next step (the first card).
 function CP.Goal(view)
   local L = ns.L
   local p = LG.Points()
-  local items = CP.Suggestions(view)
-  local function fastest(n)
-    local sum, k = 0, 0
-    for _, s in ipairs(items) do
-      if k >= n then break end
-      if s.minutes then sum, k = sum + s.minutes, k + 1 end
-    end
-    return k >= n and sum or nil
-  end
+  local first = CP.Suggestions(view, 1)[1]
+  local nextStep = first and (" · " .. L.GOAL_NEXT_STEP:format(first.ch.name)) or ""
   if p.capReached then
     local e, missing = LG.NextReward()
     if not e then return L.GOAL_ALL_DONE end
-    local m = fastest(missing)
-    local text = L.GOAL_CAP:format(p.seasonCap, table.concat(e.names, ", "), e.level, missing)
-    if m then text = text .. " · " .. L.GOAL_FASTEST:format(U.Duration(m)) end
-    return text
+    return L.GOAL_CAP:format(p.seasonCap, table.concat(e.names, ", "), e.level, missing) .. nextStep
   end
-  local missing = p.seasonCap - p.earned
-  local m = fastest(missing)
-  local text = L.GOAL_TO_CAP:format(missing, p.seasonCap)
-  if m then text = text .. " · " .. L.GOAL_FASTEST:format(U.Duration(m)) end
-  return text
+  return L.GOAL_TO_CAP:format(p.seasonCap - p.earned, p.seasonCap) .. nextStep
+end
+
+-- Label and colour of an effort class
+function CP.EffortLabel(effort)
+  local L = ns.L
+  if effort == 1 then return L.EFFORT_SMALL, "ff8fe39f" end
+  if effort == 2 then return L.EFFORT_MEDIUM, "fff0b45a" end
+  return L.EFFORT_LARGE, "ffb9cadb"
 end
 
 -- Hardcore before its release: a hint instead of cards

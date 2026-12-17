@@ -52,7 +52,7 @@ local function makeCard(parent)
   card:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(self.title:GetText() or "", 1, 0.82, 0)
-    if self.estimated then GameTooltip:AddLine(ns.L.CP_TIME_ROUGH, 0.62, 0.71, 0.78, true) end
+    GameTooltip:AddLine(ns.L.CP_EFFORT_TIP, 0.62, 0.71, 0.78, true)
     GameTooltip:AddLine(ns.L.CP_CARD_TIP, 0.81, 0.90, 1, true)
     GameTooltip:Show()
   end)
@@ -316,12 +316,12 @@ refreshOne = function(p)
     if s then
       card.achievementID = s.ch.id
       card.suggestion = s
-      card.estimated = s.estimated
       local tracked = ns.Tracker and ns.Tracker.IsTracked(s.ch.id)
       card.title:SetText((tracked and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t " or "") .. s.ch.name)
       card.plus:SetText("+" .. (s.ch.points or 1))
       card.who:SetText(s.who)
-      card.time:SetText(s.minutes and U.Duration(s.minutes) or "")
+      local label, color = CP.EffortLabel(s.effort)
+      card.time:SetText(U.Color(color, label))
       card.bar:SetValue(math.min(1, math.max(0, s.pct)))
       card.detail:SetText(s.detail or "")
       card:Show()

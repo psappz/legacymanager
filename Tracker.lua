@@ -115,8 +115,8 @@ function TR.Refresh()
       local s = CP.ForChallenge(ch, chars, view())
       r.title:SetText(ch.name)
       local parts = {}
-      if s and s.minutes then parts[#parts + 1] = U.Duration(s.minutes) end
       if s and s.who then parts[#parts + 1] = s.who end
+      if s and s.detail then parts[#parts + 1] = s.detail end
       if not s then parts[#parts + 1] = ns.L.TRK_NO_PROGRESS end
       r.sub:SetText(table.concat(parts, " · "))
       r:Show()

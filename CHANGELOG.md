@@ -5,9 +5,9 @@
 Ready for Hardcore (4 February 2027).
 
 ### New
-- **Copilot sorted by playing time.** Every suggestion shows an estimate ("≈ 40 min") instead of a percentage. Levels use the character's own XP per hour, learned from its time played, and count its rested XP; until it is measured, a typical value per level is used (the card's tooltip says so). Professions count the missing skill points.
+- **Copilot sorted by effort.** Every suggestion is marked as a small, medium or large step instead of a percentage, smallest first, and says what is left in its own unit: levels and rested XP, skill points, dungeons, raid bosses. No playing times: for professions, dungeons, raids and PvP there is no sound basis for them. For levels the copilot counts the character's own levelling pace, learned from its time played, and its rested XP.
 - **All kinds of challenges:** the Spelunker challenges name the missing dungeons and which of your characters has the level for them; the three raid challenges appear once you have a level-60 character; PvP and reputation challenges follow by progress.
-- **Goal line:** below the spending limit it shows how many points are missing until every character can spend 16; above it, the next reward of the season and the quickest way there.
+- **Goal line:** below the spending limit it shows how many points are missing until every character can spend 16; above it, the next reward of the season and the smallest next step.
 - **Hardcore:** Hardcore challenges are read from the client as soon as they exist. On a normal character the copilot shows the shortcut "a new Hardcore character to level 10" (the point counts for all your characters). Until 4 February a short hint explains it.
 - **Build view** (button "Build" in the panel, or /lm build): what your perks do for this character – Talented's class talent points at your level, Well Rested's rested XP cap in XP, perks that do not work in dungeons, raids or battlegrounds – a suggestion for free points, and what a reset at the trainer would cost you.
 - **Consequences before every change:** ranks staged in the Legacy tree are shown with what they bring and the points left; a loadout's confirmation lists what goes and comes, perks that fall away because their tree has too few points left, Talented's class talent points below level 60, and the reset cost.
