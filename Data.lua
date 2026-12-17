@@ -190,16 +190,17 @@ end
 ---------------------------------------------------------------------------
 -- Entries of 1.2.x were stored as "First-Realm". The entry of the logged-in character moves to
 -- its GUID when class and level fit; other old entries wait until their character logs in.
+-- If the GUID entry already exists (an earlier 1.3 build), the old entry is a duplicate and goes.
 local function migrateOldKey(guid)
   local chars = ns.db.chars
-  if chars[guid] then return end
   local first = UnitName("player")
+  if not first then return end
   local _, classFile = UnitClass("player")
   local level = UnitLevel("player") or 0
   for key, c in pairs(chars) do
     if not c.guid and key:sub(1, #first + 1) == first .. "-" and c.class == classFile and (c.level or 0) <= level then
       chars[key] = nil
-      chars[guid] = c
+      if not chars[guid] then chars[guid] = c end
       return
     end
   end

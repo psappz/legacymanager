@@ -11,11 +11,12 @@ Ready for Hardcore (4 February 2027).
 - **Hardcore:** Hardcore challenges are read from the client as soon as they exist. On a normal character the copilot shows the shortcut "a new Hardcore character to level 10" (the point counts for all your characters). Until 4 February a short hint explains it.
 - **Build view** (button "Build" in the panel, or /lm build): what your perks do for this character – Talented's class talent points at your level, Well Rested's rested XP cap in XP, perks that do not work in dungeons, raids or battlegrounds – a suggestion for free points, and what a reset at the trainer would cost you.
 - **Consequences before every change:** ranks staged in the Legacy tree are shown with what they bring and the points left; a loadout's confirmation lists what goes and comes, perks that fall away because their tree has too few points left, Talented's class talent points below level 60, and the reset cost.
+- **The panel shows as many cards as fit** above the DungeonManager line; the mouse wheel pages through the rest, and a line says how many more there are.
 - **Tracking:** right-click a copilot card to track it in a small box (Legacy challenges cannot be followed in Blizzard's objective tracker), or to be reminded once at the next login of the character who should do it.
 - **Reminder for free Legacy points** at login and at the class trainer, with a suggestion for your level (/lm remind switches it off).
 
 ### Changed
-- Characters are stored by their GUID and shown with first name and surname. In WoW Forever the realm name is often empty at login, which listed some characters twice. Existing entries move over at the character's next login.
+- Characters are stored by their GUID and shown with first name and surname. In WoW Forever the realm name is often empty at login, which listed some characters twice. Existing entries move over at the character's next login; a duplicate left by a test build of 1.3 is removed then.
 - Loadouts step back: the loadout button in the tree appears once the character has spent its points or has loadouts, the Quick Swap panel at the trainer only with saved loadouts.
 - The tree summary's tooltip lists what your perks do for this character.
 

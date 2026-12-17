@@ -3,7 +3,8 @@ local U, W, LG, CH, CP, D = ns.U, ns.W, ns.Legacy, ns.Challenges, ns.Copilot, ns
 local UC = {}
 ns.UICopilot = UC
 
-local PANEL_W, CARD_H, MAX_CARDS = 300, 64, 6
+local PANEL_W, CARD_H, CARD_GAP, MAX_CARDS = 300, 64, 6, 10
+local CARDS_TOP = 98
 local owner = {}
 
 local function view() return (ns.Data.IsHardcore() and "hardcore") or "normal" end
@@ -59,6 +60,8 @@ local function makeCard(parent)
   card:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return card
 end
+
+local refreshOne
 
 -- standalone = own window (characters below the Legacy unlock: level 25 or skill 225)
 local function build(standalone)
@@ -142,7 +145,7 @@ local function build(standalone)
   p.cards = {}
   for i = 1, MAX_CARDS do
     local c = makeCard(p)
-    c:SetPoint("TOPLEFT", 10, -98 - (i - 1) * (CARD_H + 6))
+    c:SetPoint("TOPLEFT", 10, -CARDS_TOP - (i - 1) * (CARD_H + CARD_GAP))
     p.cards[i] = c
   end
   p.empty = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -199,6 +202,17 @@ local function build(standalone)
   gv:SetScript("OnClick", function() ns.SafeCall("group", ns.UIGroup.Toggle) end)
   mx:SetScript("OnClick", function() ns.SafeCall("matrix", ns.UIMatrix.Toggle) end)
 
+  -- more suggestions than fit: the mouse wheel pages through them, a line says how many are left
+  p.more = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  p.more:SetPoint("BOTTOMLEFT", 12, 6)
+  p.offset = 0
+  p:EnableMouseWheel(true)
+  p:SetScript("OnMouseWheel", function(self, delta)
+    if UC.Mode() ~= "copilot" then return end
+    self.offset = math.max(0, (self.offset or 0) - delta)
+    refreshOne(self)
+  end)
+
   p:SetScript("OnShow", function() ns.Schedule("lmCopilot", 0, UC.Refresh) end)
   if standalone then UC.solo = p else UC.panel = p end
 end
@@ -209,7 +223,6 @@ function UC.ToggleStandalone()
   if UC.solo:IsShown() then UC.solo:Hide() else UC.solo:Show() end
 end
 
-local refreshOne
 function UC.Refresh()
   for _, p in ipairs({ UC.panel, UC.solo }) do
     if p and p:IsVisible() then refreshOne(p) end
@@ -292,6 +305,7 @@ refreshOne = function(p)
     p.empty:Hide()
     p.dungeon:Hide()
     p.unknown:SetText("")
+    p.more:SetText("")
     return
   end
 
@@ -310,9 +324,18 @@ refreshOne = function(p)
     p.rewardBar:SetValue(1)
   end
 
-  local items, unknown = CP.Suggestions(v, MAX_CARDS)
+  -- DungeonManager line first: it decides how much room the cards have
+  local api = _G.DungeonManagerAPI
+  local best = api and api.Suggest and (U.Try(api.Suggest, 1) or {})[1]
+  local footer = best and 104 or 72
+  local fit = math.floor((p:GetHeight() - CARDS_TOP - footer + CARD_GAP) / (CARD_H + CARD_GAP))
+  fit = math.max(1, math.min(MAX_CARDS, fit))
+
+  local items, unknown = CP.Suggestions(v)
+  local offset = math.max(0, math.min(p.offset or 0, #items - fit))
+  p.offset = offset
   for i, card in ipairs(p.cards) do
-    local s = items[i]
+    local s = i <= fit and items[offset + i]
     if s then
       card.achievementID = s.ch.id
       card.suggestion = s
@@ -331,9 +354,11 @@ refreshOne = function(p)
     end
   end
   p.empty:SetShown(#items == 0)
+  local below = #items - offset - fit
+  if below > 0 then p.more:SetText(L.CP_MORE:format(below))
+  elseif offset > 0 then p.more:SetText(L.CP_MORE_UP)
+  else p.more:SetText("") end
 
-  local api = _G.DungeonManagerAPI
-  local best = api and api.Suggest and (U.Try(api.Suggest, 1) or {})[1]
   if best then
     p.dungeon.key = best.key
     local xp = (best.xp and best.xp > 0) and (" · " .. L.CP_DUNGEON_XP:format(BreakUpLargeNumbers and BreakUpLargeNumbers(best.xp) or best.xp)) or ""
