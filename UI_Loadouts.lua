@@ -25,15 +25,14 @@ function UL.ConfirmApply(loadout, run)
   local L = ns.L
   local rows, needsReset = LO.Diff(loadout.ranks)
   if #rows == 0 then U.Print(L.LO_ALREADY:format(loadout.name)); return end
+  -- the consequences: what goes and comes, perks that fall away, Talented, cost, free points
+  local res = ns.Consequences.ForTarget(loadout.ranks)
   local lines = {}
-  for i, d in ipairs(rows) do
-    if i > 8 then lines[#lines + 1] = L.TR_MORE:format(#rows - 8); break end
-    local hex = d.to < d.from and "ffff9b8a" or "ff8fe39f"
-    lines[#lines + 1] = d.name .. "  " .. U.Color(hex, d.from .. " > " .. d.to)
+  for _, l in ipairs(ns.Consequences.Lines(res, 8)) do
+    lines[#lines + 1] = U.Color(("ff%02x%02x%02x"):format(math.floor(l[2] * 255), math.floor(l[3] * 255), math.floor(l[4] * 255)), l[1])
   end
   local text = L.CONFIRM_HEAD:format(loadout.name) .. "\n\n" .. table.concat(lines, "\n") .. "\n\n"
     .. (needsReset and L.CONFIRM_RESET or L.CONFIRM_FINAL)
-  if ns.cdb.wipeCost then text = text .. "\n" .. L.CONFIRM_LASTCOST:format(GetMoneyString(ns.cdb.wipeCost, true)) end
   W.Dialog({ text = text, accept = ACCEPT or "OK", onAccept = function() ns.SafeCall("confirmApply", run) end })
 end
 
@@ -209,6 +208,10 @@ local function decorateButton(button, cfg, gates, spent)
   local name = LO.NodeName(nodeID)
   button.lmName:SetText((show and name:sub(1, 1) ~= "#") and name or "")
   local need, met = gateOf(cfg, nodeID, gates, spent)
+  if need then
+    ns.db.nodeNeed = ns.db.nodeNeed or {}
+    ns.db.nodeNeed[nodeID] = need
+  end
   if need and show then
     button.lmGate:SetText(need .. "+")
     if met then button.lmGate:SetTextColor(0.56, 0.89, 0.62) else button.lmGate:SetTextColor(0.94, 0.71, 0.35) end
@@ -233,7 +236,16 @@ function UL.DecorateNodes()
 end
 
 ---------------------------------------------------------------------------
+-- Loadouts step back (1.3.0): most players set their perks once. The dropdown appears when the
+-- character has spent its points or already has loadouts.
+local function wantDropdown()
+  if #LO.List() > 0 then return true end
+  local p = ns.Legacy.Points()
+  return p.spent > 0 and p.free == 0
+end
+
 function UL.Refresh()
+  if UL.dropdown then UL.dropdown:SetShown(wantDropdown()) end
   if UL.dropdown and UL.dropdown:IsVisible() then
     local active = LO.Active()
     UL.dropdown.name:SetText(active and active.name or ns.L.LO_CUSTOM)

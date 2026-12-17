@@ -147,7 +147,7 @@ function LO.ResetDeficit(cur)
   cur = cur or LO.CurrentRanks()
   local from = cur[LO.TALENTED_NODE] or 0
   if from <= 0 then return 0 end
-  local level = UnitLevel("player") or 1
+  local level = D.Level()
   local poolNow = math.min(MAX_CLASS_POINTS, math.max(0, level - 9 + from))
   local poolAfter = math.min(MAX_CLASS_POINTS, math.max(0, level - 9))
   local loss = poolNow - poolAfter

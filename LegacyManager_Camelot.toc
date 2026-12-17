@@ -3,7 +3,7 @@
 ## Notes: Loadouts, quick swap and a copilot for the Legacy system of WoW Forever.
 ## Notes-deDE: Loadouts, Quick Swap und ein Copilot für das Legacy-System von WoW Forever.
 ## Author: psappz
-## Version: 1.2.4
+## Version: 1.3.0
 ## Category: Class
 ## Category-deDE: Klasse
 ## Category-frFR: Classe
@@ -38,6 +38,8 @@ Legacy.lua
 Challenges.lua
 Copilot.lua
 Loadouts.lua
+Effects.lua
+Consequences.lua
 Swap.lua
 Group.lua
 API.lua
@@ -49,4 +51,8 @@ UI_Loadouts.lua
 UI_Trainer.lua
 UI_Group.lua
 UI_Minimap.lua
+Tracker.lua
+#@debug@
+Scenarios.lua
+#@end-debug@
 Init.lua

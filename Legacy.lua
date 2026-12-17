@@ -8,6 +8,7 @@ ns.Legacy = LG
 -- spent and free on this character.
 ---------------------------------------------------------------------------
 function LG.Earned()
+  if ns.scenario and ns.scenario.earned then return ns.scenario.earned end
   return U.Try(C_MajorFactions.GetCurrentRenownLevel, D.REWARD_FACTION) or 0
 end
 
@@ -28,6 +29,10 @@ function LG.Points()
   p.cap = p.cap or (p.spent + p.free)
   p.over = math.max(0, p.earned - p.cap)
   p.toCap = math.max(0, p.cap - p.earned)
+  -- the season's limit: the client reports maxQuantity = earned until the limit is reached
+  p.seasonCap = math.max(p.cap, D.SPEND_CAP)
+  p.capReached = p.earned >= p.seasonCap
+  if ns.scenario and ns.scenario.free then p.free = ns.scenario.free end
   return p
 end
 

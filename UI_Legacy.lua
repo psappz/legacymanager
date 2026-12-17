@@ -42,6 +42,16 @@ local function buildTreeSummary(page)
     tt:AddLine(ns.L.TREE_TIP_SPENT:format(p.spent), 1, 1, 1)
     tt:AddLine(ns.L.TREE_TIP_FREE:format(p.free), 0.56, 0.89, 0.62)
     if p.over > 0 then tt:AddLine(ns.L.TREE_TIP_OVER, 0.94, 0.71, 0.35, true) end
+    -- 1.3.0: what the perks do for this character (full list in the panel's build view)
+    local sum = ns.Effects.Summary(ns.committed or ns.Loadouts.CurrentRanks(), ns.Data.Level(), 5)
+    if #sum > 0 then
+      tt:AddLine(" ")
+      tt:AddLine(ns.L.BV_SUMMARY, 1, 0.82, 0)
+      for _, x in ipairs(sum) do
+        if x.warn then tt:AddLine(x.name .. ": " .. x.text, 0.94, 0.71, 0.35, true)
+        else tt:AddLine(x.name .. ": " .. x.text, 0.81, 0.90, 1, true) end
+      end
+    end
   end)
   UIL.treeBox = box
 end

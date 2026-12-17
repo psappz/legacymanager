@@ -33,10 +33,41 @@ function U.TryAll(fn, ...)
   return dropStatus(pcall(fn, ...))
 end
 
+-- WoW Forever: characters have a first name and a surname (UnitName returns both), two characters
+-- may share the first name, and the realm name is often empty at login. Characters are therefore
+-- keyed by their GUID ("Player-6943-0B9ADF1D", the number also tells the rulesets apart) and shown
+-- as "First Surname".
+function U.FullName(unit)
+  local name, surname = UnitName(unit or "player")
+  if type(surname) == "string" and surname ~= "" then return name .. " " .. surname end
+  return name or "?"
+end
+
 function U.CharKey()
+  return UnitGUID("player") or U.LegacyCharKey()
+end
+
+-- Key used up to 1.2.x: "First-Realm" (realm often empty in Forever)
+function U.LegacyCharKey()
   local name = UnitName("player") or "?"
   local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName() or "?"
   return name .. "-" .. realm
+end
+
+-- "≈ 40 min", "≈ 2.5 h", "≈ 3 d"
+function U.Duration(minutes)
+  local L = ns.L
+  if not minutes then return nil end
+  if minutes < 60 then return L.TIME_MIN:format(math.max(5, math.floor(minutes / 5 + 0.5) * 5)) end
+  local h = minutes / 60
+  if h < 10 then
+    local t = (h < 3) and string.format("%.1f", math.floor(h * 2 + 0.5) / 2) or tostring(math.floor(h + 0.5))
+    t = t:gsub("%.0$", "")
+    if L.DECIMAL ~= "." then t = t:gsub("%.", L.DECIMAL) end
+    return L.TIME_H:format(t)
+  end
+  if h < 48 then return L.TIME_H:format(tostring(math.floor(h + 0.5))) end
+  return L.TIME_D:format(math.floor(h / 24 + 0.5))
 end
 
 function U.IsAddOnLoaded(name)

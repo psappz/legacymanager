@@ -20,7 +20,18 @@ D.CRAFTING = { 171, 164, 333, 202, 165, 197 } -- Alchemy, Blacksmithing, Enchant
 D.GATHERING = { 182, 186, 393 }               -- Herbalism, Mining, Skinning
 D.SECONDARY = { 185, 129, 356 }               -- Cooking, First Aid, Fishing
 
-local DB_VERSION = 2
+local DB_VERSION = 3
+
+-- XP to the next level (Classic values; WoW Forever uses the same table, checked at levels 1 and 41).
+-- Levels the client reports are learned into db.xpTable and win over these.
+D.XP_TO_LEVEL = { 400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600, 8800, 10100, 11400, 12900, 14400,
+  16000, 17700, 19400, 21300, 23200, 25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400,
+  50800, 54500, 58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700, 95800, 101000, 106300, 111800, 117500,
+  123200, 129100, 135100, 141200, 147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800 }
+-- Per-character spending limit of the season (Wowhead/timesaver.gg, December 2026); the client's
+-- maxQuantity is preferred when it reports more.
+D.SPEND_CAP = 16
+D.HARDCORE_START = { year = 2027, month = 2, day = 4 }
 
 function D.InitDB()
   LegacyManagerDB = LegacyManagerDB or {}
@@ -34,6 +45,9 @@ function D.InitDB()
   db.minimap = db.minimap or {}
   db.errors = db.errors or {}
   db.language = db.language or "auto"
+  db.xpTable = db.xpTable or {}
+  db.tracked = db.tracked or {}      -- challenge IDs shown in the tracking box
+  db.remind = db.remind or {}        -- [GUID] = { id = challengeID, at = time() } reminder at that character's login
   ns.db = db
 
   LegacyManagerCharDB = LegacyManagerCharDB or {}
@@ -44,7 +58,9 @@ function D.HasLegacy()
   return C_Traits ~= nil and C_Traits.GetConfigIDByTreeID ~= nil and C_MajorFactions ~= nil
 end
 
-function D.IsHardcore()
+-- real = true ignores a test scenario (saved data must stay real)
+function D.IsHardcore(real)
+  if not real and ns.scenario and ns.scenario.hardcore ~= nil then return ns.scenario.hardcore end
   if C_GameRules and C_GameRules.IsHardcoreActive then
     return U.Try(C_GameRules.IsHardcoreActive) and true or false
   end
@@ -116,25 +132,109 @@ function D.ReadLegacyRanks()
 end
 
 ---------------------------------------------------------------------------
+-- XP and time played
+---------------------------------------------------------------------------
+function D.XPToLevel(level)
+  return (ns.db and ns.db.xpTable[level]) or D.XP_TO_LEVEL[level]
+end
+
+-- XP from level 1 to the given level and XP (a number that only grows while levelling)
+function D.TotalXP(level, xp)
+  local n = 0
+  for l = 1, (level or 1) - 1 do n = n + (D.XPToLevel(l) or 0) end
+  return n + (xp or 0)
+end
+
+-- XP still needed from (level, xp) to reach `target`
+function D.XPNeeded(level, xp, target)
+  local n = -(xp or 0)
+  for l = level or 1, (target or 1) - 1 do n = n + (D.XPToLevel(l) or 0) end
+  return math.max(0, n)
+end
+
+-- Time played arrives with TIME_PLAYED_MSG (seconds). Each answer becomes a sample
+-- { played, xp } of the character; the copilot reads its XP per hour from them.
+function D.OnTimePlayed(total)
+  if not ns.db or not total or total <= 0 then return end
+  local c = D.Snapshot()
+  if not c then return end
+  c.played = total
+  if (c.level or 0) >= D.MAX_LEVEL then return end
+  c.samples = c.samples or {}
+  local xp = D.TotalXP(c.level, c.xp)
+  local last = c.samples[#c.samples]
+  if last and (xp < last.xp or total < last.played) then wipe(c.samples) last = nil end -- data from before a reset
+  if not last or total - last.played >= 300 then
+    table.insert(c.samples, { played = total, xp = xp })
+    while #c.samples > 12 do table.remove(c.samples, 1) end
+  end
+end
+
+-- XP per hour of a character: recent samples (at least 30 minutes apart), else its whole
+-- time played, else nil.
+function D.XPPerHour(c)
+  local s = c.samples
+  if s and #s >= 2 then
+    local a, b = s[1], s[#s]
+    local dt = b.played - a.played
+    if dt >= 1800 and b.xp > a.xp then return (b.xp - a.xp) / dt * 3600 end
+  end
+  if c.played and c.played > 3600 and (c.level or 1) > 5 then
+    return D.TotalXP(c.level, c.xp) / c.played * 3600
+  end
+  return nil
+end
+
+---------------------------------------------------------------------------
 -- Snapshot of the logged-in character for the alt overview and the copilot.
 ---------------------------------------------------------------------------
+-- Entries of 1.2.x were stored as "First-Realm". The entry of the logged-in character moves to
+-- its GUID when class and level fit; other old entries wait until their character logs in.
+local function migrateOldKey(guid)
+  local chars = ns.db.chars
+  if chars[guid] then return end
+  local first = UnitName("player")
+  local _, classFile = UnitClass("player")
+  local level = UnitLevel("player") or 0
+  for key, c in pairs(chars) do
+    if not c.guid and key:sub(1, #first + 1) == first .. "-" and c.class == classFile and (c.level or 0) <= level then
+      chars[key] = nil
+      chars[guid] = c
+      return
+    end
+  end
+end
+
 function D.Snapshot()
   if not ns.db or ns.leaving then return end
   local key = U.CharKey()
+  local guid = UnitGUID("player")
+  if guid then migrateOldKey(guid) end
   local c = ns.db.chars[key] or {}
   local _, classFile = UnitClass("player")
-  c.name = UnitName("player")
+  c.guid = guid
+  c.name = U.FullName("player")
   c.realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName()
   c.class = classFile
   c.faction = UnitFactionGroup("player")
   c.level = UnitLevel("player")
   c.xp = UnitXP("player")
   c.xpMax = UnitXPMax("player")
+  if c.level and c.level < D.MAX_LEVEL and c.xpMax and c.xpMax > 0 then ns.db.xpTable[c.level] = c.xpMax end
   c.rested = GetXPExhaustion() or 0
-  c.hardcore = D.IsHardcore()
+  c.hardcore = D.IsHardcore(true)
   c.profs = D.ReadProfessions()
   if D.HasLegacy() then c.legacy = D.ReadLegacyRanks() end
   c.updated = time()
   ns.db.chars[key] = c
   return c
+end
+
+function D.Current()
+  return ns.db and ns.db.chars[U.CharKey()]
+end
+
+-- Level of the logged-in character (a test scenario may set another, see Scenarios.lua)
+function D.Level()
+  return (ns.scenario and ns.scenario.level) or UnitLevel("player") or 1
 end

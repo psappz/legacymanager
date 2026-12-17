@@ -16,6 +16,42 @@ local function attachLegacyUI()
   end
 end
 
+-- Free Legacy points: once per session at login and once at the class trainer
+function ns.RemindFreePoints(where)
+  ns.reminded = ns.reminded or {}
+  if ns.reminded[where] or ns.db.freeReminder == false then return end
+  local p = LG.Points()
+  if p.earned <= 0 or p.free <= 0 then return end
+  ns.reminded[where] = true
+  local _, name = ns.Effects.Suggest(D.Level())
+  local text = ns.L.FREE_REMIND:format(p.free)
+  if name then text = text .. " " .. ns.L.FREE_SUGGEST:format(name) end
+  U.Print(U.Color(U.OK, text))
+end
+
+-- Time played: LegacyManager listens to every answer (other addons ask at login too). Without one
+-- after 20 seconds it asks once itself and keeps the line out of the chat windows.
+local quietFrames
+local function restoreChat()
+  if quietFrames then
+    for _, f in ipairs(quietFrames) do f:RegisterEvent("TIME_PLAYED_MSG") end
+    quietFrames = nil
+  end
+end
+local function requestPlayedQuietly()
+  if ns.playedSeen or not RequestTimePlayed then return end
+  quietFrames = {}
+  for i = 1, (NUM_CHAT_WINDOWS or 10) do
+    local f = _G["ChatFrame" .. i]
+    if f and f.IsEventRegistered and f:IsEventRegistered("TIME_PLAYED_MSG") then
+      f:UnregisterEvent("TIME_PLAYED_MSG")
+      quietFrames[#quietFrames + 1] = f
+    end
+  end
+  ns.Schedule("lmPlayedRestore", 5, restoreChat)
+  if not pcall(RequestTimePlayed) then restoreChat() end
+end
+
 local function announceReady()
   if ns.announced then return end
   ns.announced = true
@@ -49,6 +85,11 @@ SlashCmdList.LEGACYMANAGER = function(msg)
   elseif cmd == "raidwarn" then
     ns.db.raidWarning = ns.db.raidWarning == false
     U.Print(ns.db.raidWarning and ns.L.RAIDWARN_ON or ns.L.RAIDWARN_OFF)
+  elseif cmd == "remind" then
+    ns.db.freeReminder = ns.db.freeReminder == false
+    U.Print(ns.db.freeReminder == false and ns.L.FREE_REMIND_OFF or ns.L.FREE_REMIND_ON)
+  elseif cmd == "build" then ns.db.panelMode = "build"; ns.SafeCall("open", ns.Minimap.OpenLegacy)
+  elseif cmd == "scenario" and ns.Scenarios then ns.SafeCall("scenario", ns.Scenarios.Run, (msg or ""):match("^%s*%S+%s*(%S*)"))
   elseif cmd == "errors" then showErrors()
   elseif cmd == "clearerrors" then ns.db.errors = {}; ns.db.unseenErrors = false; U.Print(ns.L.ERRORS_CLEARED)
   elseif cmd == "help" or cmd == "?" then U.Print(ns.L.HELP)
@@ -77,15 +118,34 @@ function handlers.PLAYER_LOGIN(self)
   for _, e in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "SKILL_LINES_CHANGED",
     "TRAIT_CONFIG_UPDATED", "ACHIEVEMENT_EARNED", "CRITERIA_UPDATE", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED",
     "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT",
-    "GOSSIP_SHOW", "CONFIRM_TALENT_WIPE", "GROUP_ROSTER_UPDATE", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED" }) do
+    "GOSSIP_SHOW", "CONFIRM_TALENT_WIPE", "GROUP_ROSTER_UPDATE", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
+    "TIME_PLAYED_MSG", "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED" }) do
     pcall(self.RegisterEvent, self, e)
   end
   snapshotSoon(3)
+  ns.Schedule("lmCommitted", 4, ns.Consequences.RememberCommitted)
   ns.Schedule("announce", 8, function()
     announceReady()
     if ns.db.unseenErrors then U.Print(ns.L.ERRORS_PENDING) end
   end)
+  ns.Schedule("lmLoginHints", 10, function()
+    ns.RemindFreePoints("login")
+    ns.Tracker.RemindOnLogin()
+    ns.Tracker.Refresh()
+  end)
+  ns.Schedule("lmPlayed", 20, requestPlayedQuietly)
 end
+
+function handlers.TIME_PLAYED_MSG(total)
+  ns.playedSeen = true
+  restoreChat()
+  ns.Unschedule("lmPlayedRestore")
+  D.OnTimePlayed(total)
+end
+
+-- Ranks staged in Blizzard's tree (not applied yet): refresh the build view
+function handlers.TRAIT_NODE_CHANGED() ns.Schedule("lmStaged", 0.2, ns.UICopilot.TreeChanged) end
+handlers.TRAIT_TREE_CURRENCY_INFO_UPDATED = handlers.TRAIT_NODE_CHANGED
 
 function handlers.PLAYER_LEVEL_UP() snapshotSoon(1) end
 function handlers.PLAYER_XP_UPDATE() snapshotSoon(5) end
@@ -94,6 +154,10 @@ handlers.SKILL_LINES_CHANGED = handlers.PLAYER_XP_UPDATE
 
 function handlers.TRAIT_CONFIG_UPDATED()
   snapshotSoon(1)
+  ns.Schedule("lmCommitted", 0.3, function()
+    ns.Consequences.RememberCommitted()
+    ns.UICopilot.TreeChanged()
+  end)
   ns.Schedule("lmRefresh", 0.2, ns.UILegacy.RefreshAll)
   ns.Schedule("lmLoadoutRefresh", 0.3, ns.UILoadouts.Refresh)
   ns.SafeCall("swapConfig", ns.Swap.OnConfigUpdated)

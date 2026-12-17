@@ -184,7 +184,10 @@ end
 function UT.OnGossipShow()
   build()
   if not UT.panel then return end
-  local show = SW.AtTrainer() and ns.db.trainerPanel ~= false
+  local atTrainer = SW.AtTrainer()
+  if atTrainer then ns.SafeCall("freeReminder", ns.RemindFreePoints, "trainer") end
+  -- Quick Swap only for players who use loadouts (1.3.0)
+  local show = atTrainer and ns.db.trainerPanel ~= false and #LO.List() > 0
   UT.panel:SetShown(show)
   if show then UT.Refresh() end
 end

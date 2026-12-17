@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-local U, W, LG, CH, CP = ns.U, ns.W, ns.Legacy, ns.Challenges, ns.Copilot
+local U, W, LG, CH, CP, D = ns.U, ns.W, ns.Legacy, ns.Challenges, ns.Copilot, ns.Data
 local UC = {}
 ns.UICopilot = UC
 
@@ -38,10 +38,25 @@ local function makeCard(parent)
   card.detail:SetJustifyH("LEFT")
   card.detail:SetWordWrap(false)
   card.detail:SetTextColor(0.81, 0.90, 1)
+  card.time = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  card.time:SetPoint("RIGHT", card, "RIGHT", -8, 0)
+  card.time:SetPoint("TOP", card.who, "TOP", 0, 0)
+  card.time:SetTextColor(1, 0.82, 0)
+  card.who:SetPoint("RIGHT", -70, 0)
   card:EnableMouse(true)
-  card:SetScript("OnMouseUp", function(self)
-    if self.achievementID and ShowLegacyChallenge then ns.SafeCall("showChallenge", ShowLegacyChallenge, self.achievementID) end
+  card:SetScript("OnMouseUp", function(self, button)
+    if not self.achievementID then return end
+    if button == "RightButton" then ns.SafeCall("cardMenu", UC.CardMenu, self)
+    elseif ShowLegacyChallenge then ns.SafeCall("showChallenge", ShowLegacyChallenge, self.achievementID) end
   end)
+  card:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.title:GetText() or "", 1, 0.82, 0)
+    if self.estimated then GameTooltip:AddLine(ns.L.CP_TIME_ROUGH, 0.62, 0.71, 0.78, true) end
+    GameTooltip:AddLine(ns.L.CP_CARD_TIP, 0.81, 0.90, 1, true)
+    GameTooltip:Show()
+  end)
+  card:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return card
 end
 
@@ -78,10 +93,22 @@ local function build(standalone)
   head:SetPoint("TOPLEFT", 12, -10)
   head:SetText("LegacyManager")
   head:SetTextColor(1, 0.82, 0)
+  -- goal: points to the spending limit, or the next reward once every character can spend all
   local sub = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  sub:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2)
+  sub:SetPoint("TOPLEFT", 12, -32)
+  sub:SetPoint("RIGHT", -12, 0)
+  sub:SetJustifyH("LEFT")
+  sub:SetMaxLines(2)
   sub:SetTextColor(0.62, 0.71, 0.78)
   p.sub = sub
+
+  -- two views: Copilot (challenges) and Build (what the perks do, what a change would do)
+  p.tabBuild = W.Button(p, ns.L.TAB_BUILD, nil, 20)
+  p.tabBuild:SetPoint("TOPRIGHT", -30, -6)
+  p.tabCopilot = W.Button(p, ns.L.TAB_COPILOT, nil, 20)
+  p.tabCopilot:SetPoint("RIGHT", p.tabBuild, "LEFT", -4, 0)
+  p.tabBuild:SetScript("OnClick", function() UC.SetMode("build") end)
+  p.tabCopilot:SetScript("OnClick", function() UC.SetMode("copilot") end)
 
   W.Close(p, function()
     p:Hide()
@@ -90,7 +117,7 @@ local function build(standalone)
 
   -- next reward strip
   local rw = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  rw:SetPoint("TOPLEFT", 12, -52)
+  rw:SetPoint("TOPLEFT", 12, -60)
   rw:SetPoint("RIGHT", -12, 0)
   rw:SetJustifyH("LEFT")
   rw:SetTextColor(0.81, 0.90, 1)
@@ -109,21 +136,33 @@ local function build(standalone)
   local line = p:CreateTexture(nil, "ARTWORK")
   line:SetColorTexture(0.18, 0.29, 0.41, 1)
   line:SetHeight(1)
-  line:SetPoint("TOPLEFT", 1, -84)
-  line:SetPoint("TOPRIGHT", -1, -84)
+  line:SetPoint("TOPLEFT", 1, -90)
+  line:SetPoint("TOPRIGHT", -1, -90)
 
   p.cards = {}
   for i = 1, MAX_CARDS do
     local c = makeCard(p)
-    c:SetPoint("TOPLEFT", 10, -92 - (i - 1) * (CARD_H + 6))
+    c:SetPoint("TOPLEFT", 10, -98 - (i - 1) * (CARD_H + 6))
     p.cards[i] = c
   end
   p.empty = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  p.empty:SetPoint("TOPLEFT", 14, -96)
+  p.empty:SetPoint("TOPLEFT", 14, -102)
   p.empty:SetPoint("RIGHT", -14, 0)
   p.empty:SetJustifyH("LEFT")
   p.empty:SetTextColor(0.62, 0.71, 0.78)
   p.empty:SetText(ns.L.CP_EMPTY)
+
+  -- Build view: one text block, refreshed with the tree
+  p.build = CreateFrame("Frame", nil, p)
+  p.build:SetPoint("TOPLEFT", 12, -60)
+  p.build:SetPoint("BOTTOMRIGHT", -12, 56)
+  p.build.text = p.build:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.build.text:SetPoint("TOPLEFT")
+  p.build.text:SetPoint("TOPRIGHT")
+  p.build.text:SetJustifyH("LEFT")
+  p.build.text:SetJustifyV("TOP")
+  p.build.text:SetSpacing(2)
+  p.build:Hide()
 
   p.unknown = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   p.unknown:SetPoint("BOTTOMLEFT", 12, 54)
@@ -177,10 +216,84 @@ function UC.Refresh()
   end
 end
 
+local function setTab(b, on)
+  if on then b:SetBackdropBorderColor(1, 0.82, 0, 1) b.label:SetTextColor(1, 0.82, 0)
+  else b:SetBackdropBorderColor(W.C.border[1], W.C.border[2], W.C.border[3], 1) b.label:SetTextColor(W.C.text[1], W.C.text[2], W.C.text[3]) end
+end
+
+function UC.Mode()
+  return ns.db.panelMode == "build" and "build" or "copilot"
+end
+
+function UC.SetMode(mode)
+  ns.db.panelMode = mode
+  UC.Refresh()
+end
+
+-- Build view: what the perks bring this character, staged changes, a reset, free points
+local function buildText()
+  local L, E, CQ, LO = ns.L, ns.Effects, ns.Consequences, ns.Loadouts
+  local lines = {}
+  local function head(t) if #lines > 0 then lines[#lines + 1] = " " end lines[#lines + 1] = U.Color(U.GOLD, t) end
+  local function add(t, hex) lines[#lines + 1] = hex and U.Color(hex, t) or t end
+  local level = D.Level()
+  local cur = ns.committed or LO.CurrentRanks()
+
+  local staged = CQ.Staged()
+  if staged then
+    head(L.BV_STAGED)
+    for _, l in ipairs(CQ.Lines(staged, 6)) do
+      add(l[1], ("ff%02x%02x%02x"):format(math.floor(l[2] * 255), math.floor(l[3] * 255), math.floor(l[4] * 255)))
+    end
+    add(L.BV_STAGED_FREE:format(staged.free), U.OK)
+    add(L.BV_FINAL, U.WARN)
+  end
+
+  head(L.BV_SUMMARY)
+  local sum = E.Summary(cur, level, 5)
+  if #sum == 0 then add(L.BV_NOTHING, U.MUTED) end
+  for _, x in ipairs(sum) do
+    add(x.name .. " " .. x.rank .. ":  " .. U.Color(x.warn and U.WARN or "ffcfe6ff", x.text)
+      .. (x.note and ("  " .. U.Color(U.MUTED, x.note)) or ""))
+  end
+
+  local p = LG.Points()
+  if p.free > 0 then
+    head(L.BV_FREE:format(p.free))
+    local _, name = E.Suggest(level)
+    add(name and L.BV_SUGGEST:format(name) or L.BV_SUGGEST_NONE, name and U.OK or U.MUTED)
+  end
+
+  if LO.Total(cur) > 0 then
+    head(L.BV_RESET)
+    local res = CQ.ForTarget({})
+    if res.talentedLoss > 0 then add(L.CQ_TALENTED:format(res.talentedLoss, level), U.WARN) end
+    if res.deficit > 0 then add(L.BV_RESET_CLASS, U.WARN) end
+    add(res.cost and L.CQ_COST:format(GetMoneyString(res.cost, true)) or L.CQ_COST_UNKNOWN, U.MUTED)
+  end
+  return table.concat(lines, "\n")
+end
+
 refreshOne = function(p)
   local L = ns.L
   local v = view()
-  p.sub:SetText(v == "hardcore" and L.CP_SUB_HC or L.CP_SUB)
+  local mode = UC.Mode()
+  setTab(p.tabCopilot, mode == "copilot")
+  setTab(p.tabBuild, mode == "build")
+  p.sub:SetText((v == "hardcore" and (U.Color(U.WARN, L.CP_HC_TAG) .. "  ") or "") .. (CP.Goal(v) or ""))
+
+  local building = mode == "build"
+  p.build:SetShown(building)
+  p.reward:SetShown(not building)
+  p.rewardBar:SetShown(not building)
+  if building then
+    p.build.text:SetText(buildText())
+    for _, card in ipairs(p.cards) do card:Hide() end
+    p.empty:Hide()
+    p.dungeon:Hide()
+    p.unknown:SetText("")
+    return
+  end
 
   local list, earned = LG.Rewards()
   local prev, nextEntry = 0, nil
@@ -202,14 +315,18 @@ refreshOne = function(p)
     local s = items[i]
     if s then
       card.achievementID = s.ch.id
-      card.title:SetText(s.ch.name)
+      card.suggestion = s
+      card.estimated = s.estimated
+      local tracked = ns.Tracker and ns.Tracker.IsTracked(s.ch.id)
+      card.title:SetText((tracked and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t " or "") .. s.ch.name)
       card.plus:SetText("+" .. (s.ch.points or 1))
       card.who:SetText(s.who)
+      card.time:SetText(s.minutes and U.Duration(s.minutes) or "")
       card.bar:SetValue(math.min(1, math.max(0, s.pct)))
       card.detail:SetText(s.detail or "")
       card:Show()
     else
-      card.achievementID = nil
+      card.achievementID, card.suggestion = nil, nil
       card:Hide()
     end
   end
@@ -226,7 +343,30 @@ refreshOne = function(p)
     p.dungeon.key = nil
     p.dungeon:Hide()
   end
-  p.unknown:SetText(unknown > 0 and L.CP_UNKNOWN:format(unknown) or "")
+  local teaser = CP.HardcoreTeaser()
+  p.unknown:SetText(unknown > 0 and L.CP_UNKNOWN:format(unknown) or (teaser or ""))
+end
+
+-- Right-click on a card: track it, remind at a character's login, show it in the Legacy window
+function UC.CardMenu(card)
+  local L = ns.L
+  local s = card.suggestion
+  if not s then return end
+  local TR = ns.Tracker
+  W.OpenMenu(card, function(_, root)
+    root:CreateTitle(s.ch.name)
+    root:CreateButton(TR.IsTracked(s.ch.id) and L.TRK_UNTRACK or L.TRK_TRACK, function()
+      TR.Toggle(s.ch.id)
+      UC.Refresh()
+    end)
+    local c = s.char
+    if c and c.guid and c.guid ~= UnitGUID("player") then
+      root:CreateButton(L.TRK_REMEMBER:format(c.name or "?"), function() TR.Remember(s.ch.id, c) end)
+    end
+    if ShowLegacyChallenge then
+      root:CreateButton(L.TRK_SHOW, function() ns.SafeCall("showChallenge", ShowLegacyChallenge, s.ch.id) end)
+    end
+  end)
 end
 
 function UC.RewardTooltip(owner)
@@ -252,7 +392,7 @@ local function hintFor(id)
   if ch.completed then
     return ch.earnedBy and U.Color("ff9fd0ff", ns.L.HINT_EARNED:format(ch.earnedBy)) or nil
   end
-  local s = CP.ForChallenge(ch, CP.Chars(view()))
+  local s = CP.ForChallenge(ch, CP.Chars(view()), view())
   if not s then return nil end
   return U.Color("ff9fd0ff", ns.L.HINT_NEAR:format(s.who)) .. "  " .. U.Color("ffcfe6ff", s.detail or "")
 end
@@ -315,6 +455,7 @@ function UC.Redraw()
     UC.Refresh()
     UC.RefreshHints()
     if ns.UIMatrix then ns.UIMatrix.Refresh() end
+    if ns.Tracker then ns.Tracker.Refresh() end
   end)
 end
 
@@ -322,4 +463,16 @@ end
 function UC.DataChanged()
   CH.Invalidate()
   UC.Redraw()
+end
+
+-- Staged changes in the tree: switch to the build view once, so the preview is seen
+function UC.TreeChanged()
+  local staged = ns.Consequences.Staged()
+  if staged and not UC.autoBuild then
+    UC.autoBuild = true
+    ns.db.panelMode = "build"
+  elseif not staged then
+    UC.autoBuild = nil
+  end
+  UC.Refresh()
 end
