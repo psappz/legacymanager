@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 (not released yet)
+## 1.3.0 (17 December 2026)
 
 Ready for Hardcore (4 February 2027).
 
